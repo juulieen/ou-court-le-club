@@ -56,6 +56,13 @@ Historique des évolutions notables. Format inspiré de
   chargement, plus seulement à la première visite (2026-11-05).
 
 ### Corrigé
+- **`lieux.json` en 404 n'est plus annoncé comme une panne** (2026-11-30).
+  Le fichier des corrections de lieu n'existe qu'à partir de la première
+  correction envoyée depuis la vue club ; la CI le lisait à chaque run et
+  criait « corrections de lieu indisponibles » sur un simple 404, tous les
+  jours depuis des semaines. Un 404 est maintenant le cas vide normal, et une
+  vraie panne réseau (le serveur est chez Julien : deux timeouts en dix jours)
+  est retentée une fois avant d'être signalée.
 - **Protiming : découverte et lecture des inscrits réparées** (2026-11-30).
   Le site a changé sa fiche de course le 24 novembre : plus de `<h3>` pour le
   nom, date dans un `<time datetime>` découpé en « 04 » / « déc », commune

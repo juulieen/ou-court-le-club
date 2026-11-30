@@ -11,6 +11,7 @@ import json
 import os
 import re
 import shutil
+import time
 import zlib
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from concurrent.futures import TimeoutError as FuturesTimeoutError
@@ -257,15 +258,36 @@ _location_fixes: dict | None = None
 
 
 def _load_location_fixes() -> dict:
+    """Corrections de lieu de la vue club, une lecture par run.
+
+    Un 404 est le cas normal tant que personne n'a utilisé « lieu faux ? » :
+    le fichier n'est créé qu'à la première correction, ce n'est pas une panne
+    (il a été annoncé « indisponible » à chaque run pendant des semaines pour
+    cette seule raison). Une vraie panne réseau est retentée une fois : le
+    serveur est chez Julien et la CI l'a manqué deux fois en dix jours.
+    """
     global _location_fixes
-    if _location_fixes is None:
+    if _location_fixes is not None:
+        return _location_fixes
+    _location_fixes = {}
+    error: Exception | None = None
+    for attempt in (1, 2):
         try:
-            resp = requests.get(LIEUX_URL, timeout=10)
-            resp.raise_for_status()
-            _location_fixes = resp.json().get("races") or {}
-        except (requests.RequestException, ValueError, AttributeError) as e:
-            print(f"  (corrections de lieu indisponibles : {e})")
-            _location_fixes = {}
+            resp = requests.get(LIEUX_URL, timeout=15)
+        except requests.RequestException as e:
+            error = e
+        else:
+            if resp.status_code == 404:
+                return _location_fixes
+            try:
+                resp.raise_for_status()
+                _location_fixes = resp.json().get("races") or {}
+                return _location_fixes
+            except (requests.RequestException, ValueError, AttributeError) as e:
+                error = e
+        if attempt == 1:
+            time.sleep(3)
+    print(f"  (corrections de lieu indisponibles : {error})")
     return _location_fixes
 
 
