@@ -159,6 +159,12 @@ OVERRIDES: dict[str, tuple[float, float] | None] = {
     # « La Meignane »; BAN only knows the merged commune.
     "la meignane": (47.52, -0.67),
     "la meignanne": (47.52, -0.67),
+    # Corrida des Tanneurs — Lavausseau (Boivre-la-Vallée, 86). Lavausseau is
+    # a commune déléguée: no BAN municipality carries the name, and Nominatim
+    # answers both its administrative boundary and its village (two points),
+    # which the « one place only » rule rejects. Village centre.
+    "lavausseau": (46.56, 0.07),
+    "lavausseau, vienne": (46.56, 0.07),
 }
 
 

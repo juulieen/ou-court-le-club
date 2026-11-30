@@ -56,6 +56,23 @@ Historique des évolutions notables. Format inspiré de
   chargement, plus seulement à la première visite (2026-11-05).
 
 ### Corrigé
+- **Protiming : découverte et lecture des inscrits réparées** (2026-11-30).
+  Le site a changé sa fiche de course le 24 novembre : plus de `<h3>` pour le
+  nom, date dans un `<time datetime>` découpé en « 04 » / « déc », commune
+  dans un attribut `title` — la découverte ne lisait plus rien et rendait
+  0 course depuis six runs (alerte « scraper à vérifier »). La liste des
+  inscrits a aussi perdu sa colonne Dossard (Épreuve, Nom, Catégorie, Club…),
+  donc la lecture par position mettait la catégorie à la place du nom et
+  « à déposer » à la place du club : aucun membre n'était trouvé même quand
+  la liste s'affichait. Nom, date et commune se lisent maintenant à la forme,
+  et les colonnes à leur en-tête. Vérifié : 211 courses découvertes (contre 0),
+  filtre club et appariement des membres OK.
+- **Deux courses avec membres replacées sur la carte** (2026-11-30).
+  Lavausseau (86), commune déléguée de Boivre-la-Vallée, n'existe plus comme
+  commune BAN et Nominatim en rend deux points (limite administrative et
+  village) : entrée `OVERRIDES` sur le village. « La Course des Pères Noel »
+  (njuko, 19 décembre, 7,5 km) est celle de Saint-Benoît (86), comme l'an
+  dernier : entrée dans `_EVENT_LOCATIONS`.
 - **Protiming et Chrono-Start bloqués par Cloudflare au hasard** (2026-11-19).
   `cloudscraper` tire un navigateur au hasard à chaque run, et Cloudflare en
   refuse environ 6 sur 10 depuis les serveurs GitHub : Protiming est revenu

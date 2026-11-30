@@ -359,6 +359,10 @@ _EVENT_LOCATIONS = {
     "10 et 20 km de tours": "Tours (37)",
     "marathon de paris": "Paris (75)",
     "foulee des geants": "Les Epesses (85)",  # Puy du Fou
+    # Organiser « Laurent Run 63 », but the 7.5 km of 19 Dec 2026 is the
+    # Saint-Benoît (86) race (same event as the 2025 edition, « 7,5 km »,
+    # départ de La Hune), not an Auvergne one.
+    "course des peres noel": "Saint-Benoît (86)",
 }
 
 _PARIS = ZoneInfo("Europe/Paris")

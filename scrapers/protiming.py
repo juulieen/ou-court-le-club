@@ -28,7 +28,10 @@ from datetime import datetime, timezone
 import requests
 from bs4 import BeautifulSoup
 
-from .base import BaseScraper, Member, RaceResult, matches_club, matches_known_member
+from .base import (
+    BaseScraper, Member, RaceResult, matches_club, matches_known_member,
+    normalize_text,
+)
 
 BASE_URL = "https://www.protiming.fr"
 EVENT_HREF_RE = re.compile(r"^/events/(\d+)-[^/]+$")
@@ -181,11 +184,40 @@ class ProtimingScraper(BaseScraper):
         return rows
 
 
-def _parse_runners_table(html: str) -> list[dict]:
-    """Parse the runners table.
+def _fold(text: str) -> str:
+    """Lowercase, no accents, punctuation → space — to compare header labels."""
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", normalize_text(text or "").lower()).split())
 
-    Columns: [0] Dossard, [1] Épreuve, [2] Nom / Prénom, [3] Catégorie,
-    [4] Club. An empty club shows as an em dash.
+
+def _header_columns(headers) -> dict:
+    """Index of the name, club and bib columns, read from the header cells.
+
+    Nov 2026 Tailwind rewrite: the Dossard column is gone and the order is
+    now Épreuve, Nom / Prénom, Catégorie, Club, D. médical, A. parentale,
+    Actions, Voir le détail. Reading by position put the category in the name
+    and « à déposer » in the club, so no member was ever matched.
+    """
+    labels = {_fold(cell.get_text(" ", strip=True)): i for i, cell in enumerate(headers)}
+    cols: dict[str, int] = {}
+    for key, needle in (("name", "nom"), ("club", "club"), ("bib", "epreuve")):
+        index = next((i for label, i in labels.items() if needle in label), None)
+        if index is not None:
+            cols[key] = index
+    # `bib` carries the course ("10 km"), which feeds distances and race_type;
+    # the bib number is only a last resort (the new layout dropped that column).
+    if "bib" not in cols:
+        index = next((i for label, i in labels.items() if "dossard" in label), None)
+        if index is not None:
+            cols["bib"] = index
+    return cols
+
+
+def _parse_runners_table(html: str) -> list[dict]:
+    """Parse the runners table, columns located by their header.
+
+    Name, club and bib fall back to the pre-Nov-2026 positions
+    ([1] Épreuve, [2] Nom / Prénom, [4] Club) when no header row is found.
+    An empty club shows as an em dash.
     """
     soup = BeautifulSoup(html, "html.parser")
 
@@ -194,18 +226,26 @@ def _parse_runners_table(html: str) -> list[dict]:
     # the runners — the very failure mode this rewrite fixes.
     for table in soup.select("table"):
         rows = []
+        cols: dict[str, int] = {}
         for tr in table.select("tr"):
+            headers = tr.find_all("th")
+            if headers and not cols:
+                cols = _header_columns(headers)
+                continue
             cells = tr.find_all("td")
-            if len(cells) < 5:
-                continue  # header row
-            name = cells[2].get_text(" ", strip=True)
+            name_i = cols.get("name", 2)
+            club_i = cols.get("club", 4)
+            bib_i = cols.get("bib", 1)
+            if len(cells) <= max(name_i, club_i, bib_i):
+                continue  # header row of the old layout, or a short row
+            name = cells[name_i].get_text(" ", strip=True)
             if not name:
                 continue
-            club = cells[4].get_text(" ", strip=True)
+            club = cells[club_i].get_text(" ", strip=True)
             rows.append({
                 "name": name,
                 "club": "" if club in ("—", "-") else club,
-                "bib": cells[1].get_text(" ", strip=True),
+                "bib": cells[bib_i].get_text(" ", strip=True),
             })
         if rows:
             return rows
@@ -256,30 +296,59 @@ def discover_races() -> list[dict]:
 def _parse_event_card(link) -> dict | None:
     """Parse an event card.
 
-    The card is one <a> holding, in order: a registration-status badge, an
-    <h3> with the event name, then spans for the date ("11 septembre 2026"),
-    the town ("Châlette-sur-Loing (45)") and the category. Fields are matched
-    by shape rather than by position, so an extra badge cannot shift them.
+    Fields are matched by shape rather than by position, so an extra badge
+    cannot shift them. Nov 2026 Tailwind rewrite: the <h3> is gone (the name
+    is a plain <span>), the date is a <time datetime="2026-12-04"> whose text
+    is split into "04" / "05" / "déc" spans, and the town moved to a
+    title="Gallardon (28)" attribute — no leaf text spells out
+    "11 septembre 2026" or "Gallardon (28)" any more. Each of the three is
+    read from its old shape first, then from the new one.
     """
     name_el = link.select_one("h3")
-    if not name_el:
+    if name_el is None:
+        # The card's only other font-heading text is the date digits, and
+        # those sit inside <time>.
+        name_el = next(
+            (el for el in link.select("span.font-heading")
+             if el.find_parent("time") is None),
+            None,
+        )
+    if name_el is None:
         return None
     name = name_el.get_text(" ", strip=True)
     if len(name) < 3:
         return None
 
     date_str = ""
+    time_el = link.select_one("time[datetime]")
+    if time_el is not None:
+        iso = (time_el.get("datetime") or "").strip()
+        if re.match(r"\d{4}-\d{2}-\d{2}", iso):
+            date_str = iso[:10]  # a range keeps its first day
+
     location = ""
+    # The new card carries the town in a title attribute (« Gallardon (28) »)
+    # on a span that also wraps the mobile-layout copy, so it is read before
+    # the leaf scan and whatever its nesting.
+    for el in link.select("[title]"):
+        loc = LOCATION_RE.match(el.get("title") or "")
+        if loc:
+            location = f"{loc.group(1).strip()}, {loc.group(2)}"
+            break
+
     for el in link.select("span, p, div"):
         if el.find(["span", "p", "div"]) is not None:
             continue  # leaf nodes only, a parent concatenates its children
         text = el.get_text(" ", strip=True)
-        if not text:
+        if not text or el.find_parent("time") is not None:
             continue
         if not date_str:
             date_str = _parse_french_date(text)
         if not location:
-            loc = LOCATION_RE.match(text)
+            # « Gallardon ( 28 ) »: the inline comments of the department
+            # span insert spaces inside the parentheses.
+            label = re.sub(r"\(\s+", "(", re.sub(r"\s+\)", ")", text))
+            loc = LOCATION_RE.match(label)
             if loc:
                 location = f"{loc.group(1).strip()}, {loc.group(2)}"
 
