@@ -8,6 +8,7 @@ Philosophy:
 """
 
 import json
+import math
 import os
 import re
 import shutil
@@ -196,7 +197,7 @@ def _detect_race_type(name: str, bibs: list[str]) -> str:
     if re.search(r"\btrail\b", combined):
         return "trail"
     if re.search(
-        r"\b(marathon|semi|foul[ée]es?|corrida|\d+\s*km|\d+\s*miles|course|run\b|relais|endorun)",
+        r"\b(marathon|semi|foul[ée]es?|corrida|ekiden|\d+\s*km|\d+\s*miles|course|run\b|relais|endorun)",
         combined,
     ):
         return "route"
@@ -346,13 +347,106 @@ def geocode_race(race: dict, verbose: bool = False) -> bool:
     return coords is not None
 
 
+def _clean_text(value: str) -> str:
+    """Strip and collapse whitespace (tabs/newlines leak from platform names)."""
+    return re.sub(r"\s+", " ", (value or "").replace("\t", " ")).strip()
+
+
+def _clean_location(location: str) -> str:
+    """Normalize the place label to « Ville (86) ».
+
+    Platforms mix « Ville, 86 », « Ville, Vienne », « Ville (86) » and bare
+    names. A department given after a comma — as a code, as a code plus the
+    name, or as the name alone — is folded back into the parenthesis form the
+    map and the cards display everywhere.
+    """
+    location = _clean_text(location)
+    match = re.match(r"^(.*?),\s*(\d{2,3})(?:\s*-\s*.*)?$", location)
+    if match:
+        return f"{match.group(1).strip()} ({match.group(2)})"
+    match = re.match(r"^(.*?),\s*(.+?)$", location)
+    if match:
+        code = _DEPARTMENTS.get(normalize_text(match.group(2)).lower())
+        if code:
+            city = _clean_text(match.group(1))
+            # « chatellerault » : la plateforme a perdu la casse, pas nous.
+            if city.islower():
+                city = city.title()
+            return f"{city} ({code})"
+    return location
+
+
+# Départements : nom → code, pour ramener « Jarnac, Charente » à « Jarnac (16) ».
+_DEPARTMENTS = {
+    "ain": "01", "aisne": "02", "allier": "03",
+    "alpes-de-haute-provence": "04", "hautes-alpes": "05",
+    "alpes-maritimes": "06", "ardeche": "07", "ardennes": "08", "ariege": "09",
+    "aube": "10", "aude": "11", "aveyron": "12", "bouches-du-rhone": "13",
+    "calvados": "14", "cantal": "15", "charente": "16",
+    "charente-maritime": "17", "cher": "18", "correze": "19",
+    "corse-du-sud": "2A", "haute-corse": "2B", "cote-d-or": "21",
+    "cotes-d-armor": "22", "creuse": "23", "dordogne": "24", "doubs": "25",
+    "drome": "26", "eure": "27", "eure-et-loir": "28", "finistere": "29",
+    "gard": "30", "haute-garonne": "31", "gers": "32", "gironde": "33",
+    "herault": "34", "ille-et-vilaine": "35", "indre": "36",
+    "indre-et-loire": "37", "isere": "38", "jura": "39", "landes": "40",
+    "loir-et-cher": "41", "loire": "42", "haute-loire": "43",
+    "loire-atlantique": "44", "loiret": "45", "lot": "46",
+    "lot-et-garonne": "47", "lozere": "48", "maine-et-loire": "49",
+    "manche": "50", "marne": "51", "haute-marne": "52", "mayenne": "53",
+    "meurthe-et-moselle": "54", "meuse": "55", "morbihan": "56",
+    "moselle": "57", "nievre": "58", "nord": "59", "oise": "60", "orne": "61",
+    "pas-de-calais": "62", "puy-de-dome": "63", "pyrenees-atlantiques": "64",
+    "hautes-pyrenees": "65", "pyrenees-orientales": "66", "bas-rhin": "67",
+    "haut-rhin": "68", "rhone": "69", "haute-saone": "70",
+    "saone-et-loire": "71", "sarthe": "72", "savoie": "73",
+    "haute-savoie": "74", "paris": "75", "seine-maritime": "76",
+    "seine-et-marne": "77", "yvelines": "78", "deux-sevres": "79",
+    "somme": "80", "tarn": "81", "tarn-et-garonne": "82", "var": "83",
+    "vaucluse": "84", "vendee": "85", "vienne": "86", "haute-vienne": "87",
+    "vosges": "88", "yonne": "89", "territoire-de-belfort": "90",
+    "essonne": "91", "hauts-de-seine": "92", "seine-saint-denis": "93",
+    "val-de-marne": "94", "val-d-oise": "95", "guadeloupe": "971",
+    "martinique": "972", "guyane": "973", "la-reunion": "974",
+    "mayotte": "976",
+}
+
+
+# Multi-sport events: a registration there is not a club running result.
+_NON_RUNNING_RE = re.compile(
+    r"\b(triathlon|duathlon|aquathlon|v[eé]tathlon|swimrun|vtt|vae|"
+    r"cyclo\w*|gravel|bike|cycling)\b",
+    re.IGNORECASE,
+)
+
+
+def _is_non_running(race: dict) -> bool:
+    return bool(_NON_RUNNING_RE.search(race.get("name") or ""))
+
+
+# Épreuves dont le nom ne dit pas le type alors que la plateforme le donne
+# pour un trail (SaintéLyon : 78 km, pas le mot « trail » dans le titre).
+_TYPE_OVERRIDES = {
+    "saintelyon": "trail",
+}
+
+
 def _enrich_race(race: dict, known_members: list[str] | None = None) -> dict:
-    """Add race_type and distances fields to a race dict."""
+    """Clean the text fields and add race_type / distances."""
+    race["name"] = _clean_text(race.get("name") or "")
+    if race.get("location"):
+        race["location"] = _clean_location(race["location"])
     _canonicalize_members(race, known_members or [])
     bibs = [m.get("bib", "") for m in race.get("members", []) if m.get("bib")]
-    # Use platform-provided race_type if already set, else detect from text
-    if not race.get("race_type"):
-        race["race_type"] = _detect_race_type(race.get("name", ""), bibs)
+    # Use platform-provided race_type if already set, else detect from text.
+    # « autre » (type inconnu, souvent hérité d'un ancien run) est re-détecté :
+    # sans ça, une course dont le nom dit « trail » restait « autre » à vie.
+    if not race.get("race_type") or race.get("race_type") == "autre":
+        key = _event_name_key(race.get("name", "")).replace(" ", "")
+        detected = next(
+            (kind for frag, kind in _TYPE_OVERRIDES.items() if frag in key), ""
+        ) or _detect_race_type(race.get("name", ""), bibs)
+        race["race_type"] = detected or race.get("race_type") or "autre"
     # Merge platform-provided distances with bib-extracted ones
     existing = set(race.get("distances") or [])
     existing.update(_extract_distances(bibs))
@@ -371,35 +465,143 @@ def load_archive() -> dict:
     return {}
 
 
+def _event_name_key(name: str) -> str:
+    """Comparable race name: accents, year and punctuation removed."""
+    key = normalize_text(name or "").lower()
+    key = re.sub(r"\b20\d\d\b", " ", key)
+    return re.sub(r"[^a-z0-9]+", " ", key).strip()
+
+
+def _haversine_km(a: dict, b: dict) -> float | None:
+    """Distance between two races in km, or None when a point is missing."""
+    if a.get("lat") is None or b.get("lat") is None:
+        return None
+    lat1, lon1, lat2, lon2 = map(
+        math.radians, (a["lat"], a["lng"], b["lat"], b["lng"])
+    )
+    h = (
+        math.sin((lat2 - lat1) / 2) ** 2
+        + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
+    )
+    return 2 * 6371 * math.asin(math.sqrt(h))
+
+
+# Mots qui ne disent rien du nom d'une épreuve (comparaison des titres).
+_NAME_STOPWORDS = {
+    "de", "du", "des", "la", "le", "les", "l", "d", "et", "en", "sur", "au",
+    "aux", "a", "the", "of", "1er", "1ere", "2e", "3e",
+}
+
+
+def _name_tokens(name: str) -> set[str]:
+    """Mots significatifs d'un nom de course (« Trail de la Cité » → trail, cite)."""
+    return {
+        word
+        for word in _event_name_key(name).split()
+        if len(word) > 1 and word not in _NAME_STOPWORDS
+    }
+
+
+def _similar_names(a: str, b: str) -> bool:
+    """Les mots de l'un sont-ils tous dans l'autre ? (« Trail de la Cité » /
+    « Trail Urbain Nocturne de la Cité de l'Écrit ») — un titre plus long d'une
+    plateforme garde l'essentiel de l'autre."""
+    ta, tb = _name_tokens(a), _name_tokens(b)
+    if not ta or not tb:
+        return False
+    shorter, longer = (ta, tb) if len(ta) <= len(tb) else (tb, ta)
+    return shorter <= longer
+
+
+def _same_event(a: dict, b: dict) -> bool:
+    """Deux fiches décrivent-elles la même épreuve, plateformes comprises ?
+
+    Même date, même lieu (moins de 2 km, ou même libellé quand le point
+    manque), et un nom qui se recoupe : identique, inclus l'un dans l'autre,
+    ou dont les mots de l'un sont tous dans l'autre. Deux sous-domaines
+    OnSinscrit suffisent alors, quel que soit le nombre de membres ; entre
+    plateformes, il faut au moins un membre commun. Le nom seul ne suffit pas
+    sans cette dernière condition (deux épreuves du même jour dans la même
+    ville), et deux membres communs sans nom non plus (la randonnée qui double
+    la corrida du même organisateur).
+    """
+    if a is b:
+        return False
+    if (a.get("date") or "")[:10] != (b.get("date") or "")[:10]:
+        return False
+    if not a.get("date"):
+        return False
+
+    distance = _haversine_km(a, b)
+    if distance is None:
+        same_place = bool(a.get("location")) and (
+            _event_name_key(a.get("location")) == _event_name_key(b.get("location"))
+        )
+        if not same_place:
+            return False
+    elif distance > 2.0:
+        return False
+
+    name_a, name_b = _event_name_key(a.get("name")), _event_name_key(b.get("name"))
+    same_name = bool(name_a) and bool(name_b) and (
+        name_a == name_b
+        or (len(name_a) > 12 and name_a in name_b)
+        or (len(name_b) > 12 and name_b in name_a)
+        or _similar_names(a.get("name"), b.get("name"))
+    )
+    members_a = {m.get("name", "").lower() for m in a.get("members") or [] if m.get("name")}
+    members_b = {m.get("name", "").lower() for m in b.get("members") or [] if m.get("name")}
+    common = len(members_a & members_b)
+    same_platform = a.get("platform") == b.get("platform")
+
+    if same_name and (common or same_platform):
+        return True
+    return False
+
+
 def _drop_duplicate_events(races: dict) -> list[str]:
     """Retire les fiches en double d'un même événement, keyed by id.
 
-    OnSinscrit sert parfois un événement sous deux sous-domaines
-    (« trace-des-cagouilles-2026 » et « trace-de-cagouilles-2026 ») : deux
-    URL, deux ids, mêmes inscrits — la course s'affichait deux fois. Doublon =
-    même plateforme, même date et au moins 2 membres, tous identiques (avec un
-    seul membre, deux épreuves distinctes du même jour restent possibles). On
-    garde la fiche dont le lieu porte un numéro de département, puis le plus
-    petit id : un choix stable d'un run à l'autre, sinon la fiche retirée
-    reviendrait comme « nouvelle ». Renvoie les ids retirés."""
-    groups: dict[tuple, list[dict]] = {}
+    Deux causes : OnSinscrit sert parfois un événement sous deux sous-domaines
+    (« trace-des-cagouilles-2026 » / « trace-de-cagouilles-2026 »), et un même
+    événement s'inscrit sur deux plateformes (Semi-Marathon du Massif Forestier
+    sur IPITOS et Njuko). La comparaison porte donc sur la date et le lieu,
+    quel que soit la plateforme — voir `_same_event`. On garde la fiche dont
+    le lieu porte un numéro de département, puis celle qui a le plus de
+    membres, puis le plus petit id : un choix stable d'un run à l'autre, sinon
+    la fiche retirée reviendrait comme « nouvelle ». Renvoie les ids retirés.
+    """
+    by_date: dict[str, list[dict]] = {}
     for race in races.values():
-        names = tuple(sorted(m.get("name", "") for m in race.get("members") or []))
-        if len(names) < 2 or not race.get("date"):
+        if race.get("date"):
+            by_date.setdefault(race["date"][:10], []).append(race)
+
+    dropped: list[str] = []
+    for day_races in by_date.values():
+        if len(day_races) < 2:
             continue
-        key = (race.get("platform"), race["date"][:10], names)
-        groups.setdefault(key, []).append(race)
-    dropped = []
-    for dups in groups.values():
-        if len(dups) < 2:
-            continue
-        dups.sort(key=lambda r: (
-            not any(c.isdigit() for c in r.get("location") or ""),
-            r["id"],
-        ))
-        for race in dups[1:]:
-            dropped.append(race["id"])
-            del races[race["id"]]
+        # Regroupement transitif (A≈B, B≈C => A, B, C).
+        groups: list[list[dict]] = []
+        for race in day_races:
+            for group in groups:
+                if any(_same_event(race, other) for other in group):
+                    group.append(race)
+                    break
+            else:
+                groups.append([race])
+
+        for group in groups:
+            if len(group) < 2:
+                continue
+            group.sort(key=lambda r: (
+                not any(c.isdigit() for c in r.get("location") or ""),
+                -int(r.get("member_count") or len(r.get("members") or [])),
+                r.get("id") or "",
+            ))
+            for race in group[1:]:
+                if race.get("id") in races:
+                    dropped.append(race["id"])
+                    del races[race["id"]]
     return dropped
 
 
@@ -424,14 +626,10 @@ def merge_archive(results: list[dict]) -> tuple[list[dict], list[dict]]:
             new_races.append(race)
         archive[rid] = race  # fresh data wins
 
-    dropped = _drop_duplicate_events(archive)
-    if dropped:
-        print(f"  Doublons retirés: {', '.join(sorted(dropped))}")
-    new_races = [r for r in new_races if r.get("id") in archive]
-
     # Past Njuko races drop out of discovery, so they never get the town from
     # njuko._EVENT_LOCATIONS: fill it here. Then re-place every archived race:
     # a geocoder fix must reach past races too (cached, so nearly free).
+    # Avant les doublons : `_same_event` compare les points quand ils existent.
     for race in archive.values():
         # Sportips names were read with the row's date and « Inscription »
         # glued on (fixed Nov 2026). Past races are no longer discovered, so
@@ -449,6 +647,11 @@ def merge_archive(results: list[dict]) -> tuple[list[dict], list[dict]]:
                 race["location"] = town
                 race.pop("location_auto", None)
         geocode_race(race)
+
+    dropped = _drop_duplicate_events(archive)
+    if dropped:
+        print(f"  Doublons retirés: {', '.join(sorted(dropped))}")
+    new_races = [r for r in new_races if r.get("id") in archive]
 
     ARCHIVE_PATH.parent.mkdir(parents=True, exist_ok=True)
     ARCHIVE_PATH.write_text(
@@ -474,14 +677,29 @@ def save_data(
     optin = display_optin or []
 
     # Ne garder que les inscrits adhérents actuels (known_members) : une course
-    # dont plus aucun inscrit détecté n'est au club disparaît de TOUTES les
-    # sorties — carte, flux .ics, récap WhatsApp (qui lit le races.json complet).
+    # dont plus aucun inscrit détecté n'est au club disparaît des courses À
+    # VENIR — carte, flux .ics, récap WhatsApp (qui lit le races.json complet).
+    # Une course PASSÉE garde l'historique tel qu'il était : ses inscrits
+    # étaient au club ce jour-là, même s'ils n'y sont plus aujourd'hui (44
+    # courses archivées disparaissaient de « passées » pour cette raison).
     # L'archive brute (races_archive.json) n'est pas touchée : elle est écrite
     # avant, dans merge_archive, et conserve l'historique intégral.
+    today = datetime.now(timezone.utc).date().isoformat()
     races = []
     dropped = []
+    non_running = []
     for race in data.get("races", []):
         _enrich_race(race, km)  # canonicalise les noms AVANT le filtre
+        # Triathlon, VTT, gravel… : une inscription là n'est pas une course à
+        # pied du club (BIKE AND FOURME FESTIVAL, Triathlon de Gérardmer).
+        # Filtré ici et pas dans l'archive : le nom d'une épreuve peut changer.
+        if _is_non_running(race):
+            non_running.append(race.get("name", "?"))
+            continue
+        date = (race.get("date") or "")[:10]
+        if date and date < today:
+            races.append({**race, "member_count": len(race.get("members") or [])})
+            continue
         current = [
             m
             for m in race.get("members", [])
@@ -491,6 +709,10 @@ def save_data(
             dropped.append(race.get("name", "?"))
             continue
         races.append({**race, "members": current, "member_count": len(current)})
+    if non_running:
+        print(f"  {len(non_running)} course(s) hors course à pied écartée(s) :")
+        for name in sorted(non_running):
+            print(f"    - {name}")
     if dropped:
         print(f"  {len(dropped)} course(s) sans membre actuel masquée(s) :")
         for name in sorted(dropped):

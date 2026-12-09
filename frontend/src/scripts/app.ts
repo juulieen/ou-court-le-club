@@ -62,13 +62,46 @@ declare const maplibregl: any;
     return names.slice(0, max).join(", ") + ` +${names.length - max}`;
   }
 
-  function buildWhatsAppUrl(name: string, dateStr: string, memberCount: number, raceId: string): string {
+  // Membres trouvés par le nom seul (champ club vide ou différent) : peut être
+  // un homonyme. Le flux public n'en publie aucun, le décompte y reste donc
+  // entier ; seule la vue club sait lesquels restent à confirmer.
+  function unconfirmedNames(race: any): string[] {
+    if (!race || !Array.isArray(race.by_name)) return [];
+    // Dans les bulles de carte, first_names porte déjà la marque « (?) ».
+    const shown = new Set<string>(
+      (race.first_names || []).map((n: string) => String(n).replace(UNVERIFIED_MARK, "")),
+    );
+    return (race.by_name as string[]).filter((n: string) => shown.has(n));
+  }
+
+  // Nombre de membres certains (les matches au nom seul ne le sont pas).
+  function confirmedCount(race: any): number {
+    return Math.max(0, (race?.member_count || 0) - unconfirmedNames(race).length);
+  }
+
+  // « 10 membres (dont 2 à confirmer) », « 1 membre à confirmer »…
+  // adjective : « inscrit » (accordé automatiquement) ou vide.
+  function memberPhrase(race: any, adjective = ""): string {
+    const total = race?.member_count || 0;
+    const unconfirmed = unconfirmedNames(race).length;
+    const confirmed = Math.max(0, total - unconfirmed);
+    const s = (n: number) => (n > 1 ? "s" : "");
+    const adj = (n: number) => (adjective ? ` ${adjective}${s(n)}` : "");
+    if (!unconfirmed) return `${confirmed} membre${s(confirmed)}${adj(confirmed)}`;
+    if (!confirmed) return `${total} membre${s(total)}${adj(total)} à confirmer`;
+    return `${total} membre${s(total)}${adj(total)} (dont ${unconfirmed} à confirmer)`;
+  }
+
+  function buildWhatsAppUrl(name: string, dateStr: string, race: any, raceId: string): string {
     const dateFormatted = dateStr
       ? new Date(dateStr + "T00:00:00").toLocaleDateString("fr-FR", {
           day: "numeric", month: "short", year: "numeric",
         })
       : "";
     const link = raceId ? `${SITE_URL}#race/${encodeURIComponent(raceId)}` : SITE_URL;
+    // On n'annonce que les membres certains : un homonyme n'est pas une
+    // inscription du club.
+    const memberCount = confirmedCount(race);
     const text = `\u{1F3C3} ${name}${dateFormatted ? " \u2014 " + dateFormatted : ""} \u2014 ${memberCount} membre${memberCount > 1 ? "s" : ""} du club inscrit${memberCount > 1 ? "s" : ""} !\n${link}`;
     return `https://wa.me/?text=${encodeURIComponent(text)}`;
   }
@@ -455,12 +488,17 @@ declare const maplibregl: any;
     const thisMonth = races.filter(
       (r: any) => r.date && new Date(r.date + "T00:00:00") >= today && new Date(r.date + "T00:00:00") <= thisMonthEnd
     ).length;
-    // Unique runners: count distinct first_names + anonymous members
+    // Unique runners: count distinct first_names + anonymous members.
+    // Les membres trouvés par le nom seul (homonymes possibles) ne sont pas
+    // comptés : un coureur certain de moins vaut mieux qu'un faux de plus.
     const nameSet = new Set<string>();
     let anonymousCount = 0;
     for (const r of races) {
       if (!r.date || new Date(r.date + "T00:00:00") < today) continue;
-      (r.first_names || []).forEach((n: string) => nameSet.add(n));
+      const unconfirmed = new Set(unconfirmedNames(r));
+      (r.first_names || []).forEach((n: string) => {
+        if (!unconfirmed.has(n)) nameSet.add(n);
+      });
       const anon = r.member_count - (r.first_names || []).length;
       if (anon > 0) anonymousCount = Math.max(anonymousCount, anon);
     }
@@ -701,7 +739,7 @@ declare const maplibregl: any;
               <div class="timeline-dot" style="background: ${escapeHtml(color)}"></div>
               <div class="timeline-content">
                 <div class="timeline-year">${escapeHtml(dateFormatted)}</div>
-                <div class="timeline-members">${ed.member_count} membre${ed.member_count > 1 ? "s" : ""} ${linkHtml}</div>
+                <div class="timeline-members">${escapeHtml(memberPhrase(ed))} ${linkHtml}</div>
                 ${namesHtml}
               </div>
             </div>`;
@@ -713,7 +751,7 @@ declare const maplibregl: any;
             <div class="popup-meta">${escapeHtml(p.location || "")}</div>
             <div class="popup-edition-badge">${editions.length} editions</div>
             <div class="timeline">${timelineHtml}</div>
-            <a class="share-btn whatsapp-btn popup-whatsapp" href="${escapeHtml(buildWhatsAppUrl(p.name.replace(/\s*\d{4}\s*$/, "").trim(), editions[0].date, editions[0].member_count, editions[0].id || p.id))}" target="_blank" rel="noopener">${WHATSAPP_SVG} Partager</a>
+            <a class="share-btn whatsapp-btn popup-whatsapp" href="${escapeHtml(buildWhatsAppUrl(p.name.replace(/\s*\d{4}\s*$/, "").trim(), editions[0].date, editions[0], editions[0].id || p.id))}" target="_blank" rel="noopener">${WHATSAPP_SVG} Partager</a>
           </div>`;
       } else {
         // Single edition
@@ -724,7 +762,7 @@ declare const maplibregl: any;
             })
           : "Date inconnue";
         const membersHtml = ed.member_count > 0
-          ? `<div class="popup-members-count">${ed.member_count} membre${ed.member_count > 1 ? "s" : ""} inscrit${ed.member_count > 1 ? "s" : ""}</div>`
+          ? `<div class="popup-members-count">${escapeHtml(memberPhrase(ed, "inscrit"))}</div>`
           : "";
         const namesHtml = ed.first_names && ed.first_names.length
           ? `<div class="popup-names">${escapeHtml(truncateNames(ed.first_names, 3))}</div>`
@@ -740,7 +778,7 @@ declare const maplibregl: any;
             ${membersHtml}
             ${namesHtml}
             ${linkHtml}
-            <a class="share-btn whatsapp-btn popup-whatsapp" href="${escapeHtml(buildWhatsAppUrl(ed.name, ed.date, ed.member_count, ed.id || p.id))}" target="_blank" rel="noopener">${WHATSAPP_SVG} Partager</a>
+            <a class="share-btn whatsapp-btn popup-whatsapp" href="${escapeHtml(buildWhatsAppUrl(ed.name, ed.date, ed, ed.id || p.id))}" target="_blank" rel="noopener">${WHATSAPP_SVG} Partager</a>
           </div>`;
       }
 
@@ -778,6 +816,7 @@ declare const maplibregl: any;
             name: e.name,
             date: e.date || "",
             member_count: e.member_count,
+            by_name: unconfirmedNames(e),
             first_names: shownNames(e),
             platform: e.platform || "",
             url: e.url || "",
@@ -1023,9 +1062,7 @@ declare const maplibregl: any;
           ? `<span class="edition-badge">${group.editions.length} ed.</span>`
           : "";
 
-        const memberLabel = group.isMulti
-          ? `${displayEd.member_count} membre${displayEd.member_count > 1 ? "s" : ""}`
-          : `${r.member_count} membre${r.member_count > 1 ? "s" : ""}`;
+        const memberLabel = memberPhrase(group.isMulti ? displayEd : r);
 
         const firstNames = shownNames(group.isMulti ? displayEd : r);
         const namesLine = firstNames.length
@@ -1046,7 +1083,7 @@ declare const maplibregl: any;
           ? r.distances.map((d: number) => `${d}km`).join(", ")
           : "";
 
-        const shareUrl = buildWhatsAppUrl(displayName, displayEd.date, group.isMulti ? displayEd.member_count : r.member_count, displayEd.id || r.id);
+        const shareUrl = buildWhatsAppUrl(displayName, displayEd.date, group.isMulti ? displayEd : r, displayEd.id || r.id);
 
         return `
         <div class="race-card" data-id="${escapeHtml(r.id)}" data-temp="${escapeHtml(temp)}" data-lng="${escapeHtml(String(r.lng))}" data-lat="${escapeHtml(String(r.lat))}">
@@ -1389,7 +1426,7 @@ declare const maplibregl: any;
       ? `<a class="detail-link" href="${escapeHtml(race.url)}" target="_blank" rel="noopener">S'inscrire sur ${escapeHtml(race.platform)} &rarr;</a>`
       : "";
 
-    const shareUrl = buildWhatsAppUrl(race.name, race.date, race.member_count, raceId);
+    const shareUrl = buildWhatsAppUrl(race.name, race.date, race, raceId);
 
     const html = `
       <div class="race-detail" data-temp="${escapeHtml(temp)}">
@@ -1406,7 +1443,7 @@ declare const maplibregl: any;
           ${distLabel ? `<div class="detail-distances">${escapeHtml(distLabel)}</div>` : ""}
         </div>
         <div class="detail-members">
-          <span class="member-badge">${race.member_count} membre${race.member_count > 1 ? "s" : ""} inscrit${race.member_count > 1 ? "s" : ""}</span>
+          <span class="member-badge">${escapeHtml(memberPhrase(race, "inscrit"))}</span>
         </div>
         ${namesHtml}
         ${exclusionHtml}

@@ -6,6 +6,13 @@ Historique des évolutions notables. Format inspiré de
 ## [Non publié]
 
 ### Ajouté
+- **Homonymes : « 10 membres (dont 2 à confirmer) »** (2026-12-09). Un inscrit
+  trouvé par son nom seul (champ club vide ou rempli autrement) reste affiché
+  et marqué « (?) » sur sa fiche, mais les compteurs disent désormais combien
+  sont certains : la stat « Coureurs » et le message WhatsApp n'annoncent plus
+  que les membres confirmés par le club, et le récap du notifieur fait de même
+  (« à confirmer » quand aucun ne l'est). Le flux public, qui ne publie pas
+  cette information, ne change pas.
 - Carte : **relief détaillé en France** (2026-11-20). Jusqu'au zoom 15,
   ~1,7 m par point (relevés IGN), au lieu de ~13 m : ravines, éboulis et
   replats se voient en montagne. Hors de France, au-delà du zoom 12, le
@@ -56,6 +63,40 @@ Historique des évolutions notables. Format inspiré de
   chargement, plus seulement à la première visite (2026-11-05).
 
 ### Corrigé
+- **Sports'N Connect : 96 courses découvertes au lieu de 10, inscrits de
+  nouveau lisibles** (2026-12-09). Le site ne met plus qu'une dizaine
+  d'épreuves dans sa page (les ~195 autres n'existent que dans son API, sans
+  pagination utilisable), et n'y met plus la liste des participants : la
+  découverte rendait 10 courses et aucun inscrit n'était trouvé, quel que
+  soit l'événement. La découverte et la lecture passent maintenant par l'API
+  publique (`/editions/search`, puis `public-participants-list` paginé), qui
+  rend aussi le club — l'appariement par club et par nom refonctionne.
+- **OnSinscrit : les sous-domaines versionnés ne vident plus la liste des
+  inscrits** (2026-12-09). L'affiche du portail porte une version de copie
+  (`corrida-des-tanneurs-2026-v1620377354.jpg`) et la découverte en faisait un
+  sous-domaine : celui-ci répond une liste vide alors que le sous-domaine
+  simple donne les inscrits (Corrida des Tanneurs affichait 2 membres au lieu
+  de 3, et 3 autres courses à venir étaient concernées). La version est
+  retirée du slug.
+- **Une même course inscrite sur deux plateformes n'est plus affichée deux
+  fois** (2026-12-09). Le doublon n'était cherché qu'à l'intérieur d'une même
+  plateforme : le Semi-Marathon du Massif Forestier apparaissait sur IPITOS
+  *et* sur Njuko. La comparaison porte maintenant sur toutes les plateformes,
+  par date et par lieu (moins de 2 km), avec un nom qui se recoupe ou, pour
+  deux sous-domaines d'une même plateforme, des inscrits communs.
+- **Les courses passées avec membres ne disparaissent plus** (2026-12-09).
+  Le filtre « inscrits actuels » s'appliquait à tout l'historique : 44 courses
+  archivées étaient retirées de la page parce qu'un de leurs inscrits n'est
+  plus adhérent aujourd'hui. Il ne vaut plus que pour les courses à venir —
+  une course passée garde les inscrits qu'elle avait ce jour-là.
+- **Triathlon et VTT écartés, titres et lieux normalisés** (2026-12-09).
+  La carte affichait « BIKE AND FOURME FESTIVAL » (épreuves VTT) et le
+  Triathlon de Gérardmer comme des courses du club : triathlon, duathlon,
+  VTT, gravel et cyclo sont maintenant écartés des sorties (l'archive les
+  garde). Les titres perdent leurs tabulations et espaces parasites, les
+  lieux reviennent à « Ville (16) » (« Jarnac, Charente », « Poitiers, 86 -
+  Vienne »), et l'ASICS SaintéLyon est typé trail comme le donne la
+  plateforme.
 - **`lieux.json` en 404 n'est plus annoncé comme une panne** (2026-11-30).
   Le fichier des corrections de lieu n'existe qu'à partir de la première
   correction envoyée depuis la vue club ; la CI le lisait à chaque run et

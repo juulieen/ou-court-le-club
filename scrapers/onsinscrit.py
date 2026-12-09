@@ -308,6 +308,11 @@ def _parse_event_row(row) -> dict | None:
         img_match = re.search(r"/images/affiches/([^/.]+)", src)
         if img_match:
             img_slug = img_match.group(1)
+            # The flyer file carries a content version (« …-v1620377354.jpg »):
+            # the versioned subdomain answers an EMPTY registration list while
+            # the bare one still serves the real list. Strip it, or discovery
+            # hands out a dead alias and the race never refreshes again.
+            img_slug = re.sub(r"-v\d+$", "", img_slug)
 
     # Short link: onsinscr.it/slug (used for dedup, fallback URL)
     short_slug = ""

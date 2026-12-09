@@ -154,9 +154,25 @@ def _fmt_date(iso: str) -> str:
 
 def _member_names(item: dict) -> list[str]:
     """Noms affichés dans les messages : noms complets (flux privé artifact)
-    si disponibles, sinon prénoms opt-in (flux public)."""
-    names = [m.get("name", "") for m in item.get("members") or [] if m.get("name")]
-    return names or (item.get("first_names") or [])
+    si disponibles, sinon prénoms opt-in (flux public). Un inscrit trouvé par
+    le nom seul (`by_name`) peut être un homonyme : il n'est jamais annoncé
+    comme un membre du club."""
+    members = item.get("members") or []
+    if members:
+        return [
+            m.get("name", "")
+            for m in members
+            if m.get("name") and not m.get("by_name")
+        ]
+    return item.get("first_names") or []
+
+
+def _confirmed_count(item: dict) -> int:
+    """Nombre de membres certains (hors matches au nom seul)."""
+    members = item.get("members") or []
+    if members:
+        return sum(1 for m in members if not m.get("by_name"))
+    return int(item.get("member_count", 0) or 0)
 
 
 def _display_member_name(name: str) -> str:
@@ -194,11 +210,14 @@ def _digest_line(r: dict) -> str:
         when = _fmt_date(iso)
     name = _display_race_name(r.get("name") or "Course")
     location = r.get("location") or ""
-    count = r.get("member_count", 0)
+    count = _confirmed_count(r)
     names = [_display_member_name(n) for n in _member_names(r)[:_DIGEST_MAX_NAMES]]
     if names:
         rest = count - len(names)
         who = ", ".join(names) + (f" +{rest}" if rest > 0 else "")
+    elif count == 0:
+        # Tous les inscrits détectés le sont par le nom seul : rien de sûr.
+        who = "à confirmer"
     else:
         who = f"{count} membre" + ("s" if count > 1 else "")
     return f"• {when} · {name}" + (f" ({location})" if location else "") + f" — {who}"
