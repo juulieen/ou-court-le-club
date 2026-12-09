@@ -11,6 +11,12 @@ data/scrape_cache.json
 data/beeper_token.json
 data/notified.json
 
+# Anniversaires des adhérents (noms + jour/mois) et jeton HelloAsso (secret)
+data/anniversaires.json
+data/anniversaires.tmp
+data/helloasso_token.json
+data/helloasso_token.tmp
+
 # Staged pipeline intermediates (proto harness, may embed member names)
 data/pipeline/
 
@@ -82,8 +88,9 @@ last-run-summary.txt
 !.claude/settings.json
 !.claude/agents/
 
-# Copie de build (source: scrapers/notify.py) — resync: cp scrapers/notify.py deploy/notify/
+# Copies de build (sources: scrapers/notify.py, scrapers/anniversaires.py) — resync: cp scrapers/notify.py scrapers/anniversaires.py deploy/notify/
 deploy/notify/notify.py
+deploy/notify/anniversaires.py
 deploy/notify/.env
 
 # Banc d’essai de géolocalisation (jeux de données, cache HTTP, clé)

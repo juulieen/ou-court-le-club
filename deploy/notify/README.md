@@ -77,9 +77,53 @@ docker compose -f compose.yaml up -d
 | `GH_TOKEN` | PAT fine-grained (`Actions: read`) — noms complets via l'artifact `scraper-data` (vide = prénoms opt-in) |
 | `ALERT_URL` | alerte hors Beeper (ex. `https://ntfy.sh/<topic>`) — vide = logs seulement |
 | `NOTIFY_ARGS` | `""` (dry-run) ou `--live` |
+| `BIRTHDAY_CHAT_ID` | groupe du bureau pour les anniversaires (vide = aucun envoi) |
+| `BIRTHDAY_ARGS` | `""` (dry-run) ou `--live` |
+| `HELLOASSO_CLIENT_ID` / `HELLOASSO_CLIENT_SECRET` | clé API de l'association (vide = pas de synchro) |
+| `HELLOASSO_ORG` | slug de l'association dans les URL HelloAsso |
 
-Fixes dans `compose.yaml` : `RACES_URL` (Pages public), `NOTIFIED_PATH` et
-`TOKEN_PATH` (dans le volume `/data`), `TOKEN_REMINDER_DAYS` (7j).
+Fixes dans `compose.yaml` : `RACES_URL` (Pages public), `NOTIFIED_PATH`,
+`TOKEN_PATH`, `BIRTHDAYS_PATH` et `HELLOASSO_TOKEN_PATH` (dans le volume
+`/data`), `TOKEN_REMINDER_DAYS` (7j).
+
+Côté GitHub : secrets `RUNEVENT86_BIRTHDAY_CHAT_ID`,
+`RUNEVENT86_HELLOASSO_CLIENT_ID`, `RUNEVENT86_HELLOASSO_CLIENT_SECRET` ;
+variables `RUNEVENT86_BIRTHDAY_ARGS`, `RUNEVENT86_HELLOASSO_ORG`.
+
+## Anniversaires des adhérents (groupe du bureau)
+
+Demande du bureau (08/12/2026) : le matin d'un anniversaire, `anniversaires.py`
+poste dans le groupe du bureau « 🎂 Ce dimanche 20 décembre, c'est
+l'anniversaire de Jean Dupont ! Pensez à lui souhaiter une belle journée sur le
+groupe du club 🎉 », et le bureau souhaite ensuite sur le groupe général.
+
+- **Liste** : `/data/anniversaires.json` (volume), **jamais dans le dépôt**
+  (public) ni dans `./private` (servi par Caddy). Jour et mois seulement, pas
+  l'année. Chaque entrée a une `source` : `helloasso` (remplacée à chaque
+  synchro) ou `manuel` (coachs, absents de HelloAsso : gardée).
+- **Synchro HelloAsso** (7h30) : adhésions payées ou saisies à la main depuis
+  le 1er juillet de la saison (la saison passée compte encore jusqu'au 1er
+  novembre, le temps des renouvellements). Date de naissance lue dans le champ
+  du formulaire dont le libellé contient « naissance », à défaut celle du
+  payeur s'il est l'adhérent. Un nouvel adhérent est signalé en « Note to
+  self » (pour l'ajouter aux `known_members` du scraper). Aucune date trouvée
+  → liste gardée, alerte. La clé HelloAsso ne permet ni remboursement ni
+  virement (droit `RefundManagement` non accordé par défaut) ; le jeton
+  (30 min, rafraîchi pendant 30 jours) est dans `/data/helloasso_token.json`.
+- **Envoi** : un essai par heure de 8h05 à 21h05, le message part au premier
+  qui passe, puis la journée est marquée (`birthday_sent` dans `notified.json`).
+  Rien de parti à 21h05 → alerte ntfy, sans nom (le topic est public).
+- Un 29 février est fêté le 28 les années non bissextiles.
+
+```bash
+docker exec runevent86-notify python /app/anniversaires.py list            # 30 prochains jours
+docker exec runevent86-notify python /app/anniversaires.py list --days 0   # aujourd'hui
+docker exec runevent86-notify python /app/anniversaires.py sync --dry-run  # que changerait HelloAsso ?
+docker exec runevent86-notify python /app/anniversaires.py add "Prénom Nom" 17/04
+docker exec runevent86-notify python /app/anniversaires.py remove "Prénom Nom"
+# test d'un jour donné : part en « Note to self », préfixé 🧪, rien de marqué
+docker exec runevent86-notify python /app/anniversaires.py today --live --date 20/12
+```
 
 ## Correction des homonymes (vue club, un clic)
 

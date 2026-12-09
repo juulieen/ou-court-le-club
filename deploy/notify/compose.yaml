@@ -42,6 +42,18 @@ services:
       # dans /private, servi par le vhost tailnet-only courses.juulieen.fr
       # (montage caddy : ~/server/runevent86-notify/private → /srv/…-private)
       PRIVATE_DIR: "/private"
+      # Anniversaires des adhérents (anniversaires.py) : liste dans le volume
+      # /data, jamais dans le dépôt ni dans ./private (servi par Caddy).
+      BIRTHDAYS_PATH: "/data/anniversaires.json"
+      # Groupe du bureau (vide = aucun envoi) ; "" = dry-run, "--live" = envoi
+      BIRTHDAY_CHAT_ID: "${BIRTHDAY_CHAT_ID:-}"
+      BIRTHDAY_ARGS: "${BIRTHDAY_ARGS:-}"
+      # API HelloAsso (clé de l'association, « Intégrations et API ») : relit
+      # les adhésions de la saison. Vide = pas de synchro.
+      HELLOASSO_CLIENT_ID: "${HELLOASSO_CLIENT_ID:-}"
+      HELLOASSO_CLIENT_SECRET: "${HELLOASSO_CLIENT_SECRET:-}"
+      HELLOASSO_ORG: "${HELLOASSO_ORG:-}"
+      HELLOASSO_TOKEN_PATH: "/data/helloasso_token.json"
     volumes:
       - runevent86-notify-data:/data
       - ./public:/public

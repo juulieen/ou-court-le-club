@@ -8,3 +8,11 @@
 # 11h35 : récupère le races_private.json (noms complets) de l'artifact CI pour
 # la vue privée tailnet-only (courses.juulieen.fr). Lecture GitHub seule.
 35 11 * * * python /app/notify.py fetch-private
+# 7h30 : relit les adhésions HelloAsso de la saison → liste des anniversaires
+# (/data/anniversaires.json). Sans identifiants HelloAsso : ne fait rien.
+30 7 * * * python /app/anniversaires.py sync
+# Anniversaires du jour (groupe du bureau) : un essai par heure de 8h05 à
+# 21h05, le message part au premier qui passe (le T14 peut dormir le matin) ;
+# si rien n'est parti à 21h05, alerte ntfy. Décalé de 5 min : à 18h et 21h,
+# run.sh écrit le même notified.json. Args via BIRTHDAY_ARGS (dry-run par défaut).
+5 8-21 * * * /app/anniversaires.sh

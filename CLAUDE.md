@@ -30,6 +30,11 @@ scrapers/
   runchrono.py           -- RunChrono discovery-only module (produces onsinscrit entries)
   ipitos.py              -- IPITOS platform scraper (live.ipitos.com, .clax XML)
   helloasso.py           -- HelloAsso discovery-only (participants are private)
+  notify.py              -- monthly WhatsApp recap via Beeper Desktop API (Docker cron on the
+                           home server, deploy/notify/)
+  anniversaires.py       -- members' birthdays → message in the board's WhatsApp group;
+                           list synced from HelloAsso memberships (API), kept in the
+                           container volume only (never in the repo)
 data/
   races.json             -- final private output JSON (full member names)
   scrape_cache.json      -- per-URL scrape cache with TTL

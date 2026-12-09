@@ -10,6 +10,7 @@ on:
     paths:
       - 'deploy/notify/**'
       - 'scrapers/notify.py'
+      - 'scrapers/anniversaires.py'
   workflow_dispatch:
 
 jobs:
@@ -20,8 +21,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Sync build copy of notify.py
-        run: cp scrapers/notify.py deploy/notify/notify.py
+      - name: Sync build copies of notify.py and anniversaires.py
+        run: cp scrapers/notify.py scrapers/anniversaires.py deploy/notify/
 
       - name: Write .env from secrets
         run: |
@@ -33,6 +34,11 @@ jobs:
           GH_TOKEN=${{ secrets.RUNEVENT86_NOTIFY_GH_TOKEN }}
           ALERT_URL=${{ secrets.RUNEVENT86_NOTIFY_ALERT_URL }}
           NOTIFY_ARGS=${{ vars.RUNEVENT86_NOTIFY_ARGS }}
+          BIRTHDAY_CHAT_ID=${{ secrets.RUNEVENT86_BIRTHDAY_CHAT_ID }}
+          BIRTHDAY_ARGS=${{ vars.RUNEVENT86_BIRTHDAY_ARGS }}
+          HELLOASSO_CLIENT_ID=${{ secrets.RUNEVENT86_HELLOASSO_CLIENT_ID }}
+          HELLOASSO_CLIENT_SECRET=${{ secrets.RUNEVENT86_HELLOASSO_CLIENT_SECRET }}
+          HELLOASSO_ORG=${{ vars.RUNEVENT86_HELLOASSO_ORG }}
           EOF
 
       - name: Rsync to deploy dir

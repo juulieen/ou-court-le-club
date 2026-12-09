@@ -6,6 +6,14 @@ Historique des évolutions notables. Format inspiré de
 ## [Non publié]
 
 ### Ajouté
+- **Anniversaires des adhérents** (2026-12-09). À la demande du bureau, le
+  notifieur poste le matin d'un anniversaire un message dans le groupe
+  WhatsApp du bureau (« Ce dimanche 20 décembre, c'est l'anniversaire de… »),
+  qui souhaite ensuite sur le groupe général. La liste se met à jour chaque
+  jour depuis les adhésions HelloAsso de la saison (clé API de l'association)
+  et ne garde que le jour et le mois ; elle vit sur le serveur du notifieur,
+  jamais dans le dépôt. Un nouvel adhérent est signalé pour l'ajouter aux
+  membres connus du scraper.
 - **Homonymes : « 10 membres (dont 2 à confirmer) »** (2026-12-09). Un inscrit
   trouvé par son nom seul (champ club vide ou rempli autrement) reste affiché
   et marqué « (?) » sur sa fiche, mais les compteurs disent désormais combien

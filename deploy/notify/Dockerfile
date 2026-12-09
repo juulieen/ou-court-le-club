@@ -19,9 +19,11 @@ RUN echo "${SUPERCRONIC_SHA1SUM}  /usr/local/bin/supercronic" | sha1sum -c - \
 
 WORKDIR /app
 COPY notify.py /app/notify.py
+COPY anniversaires.py /app/anniversaires.py
 COPY run.sh /app/run.sh
+COPY anniversaires.sh /app/anniversaires.sh
 COPY crontab /app/crontab
-RUN chmod +x /app/run.sh
+RUN chmod +x /app/run.sh /app/anniversaires.sh
 
 # Persistance du log de dédup dans un volume monté sur /data.
 ENV NOTIFIED_PATH=/data/notified.json
