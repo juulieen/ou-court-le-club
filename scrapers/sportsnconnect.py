@@ -210,7 +210,15 @@ class SportsnConnectScraper(BaseScraper):
         the list private (the API answers no name for anyone).
         """
         url = self._list_url(edition_uuid)
-        first = self._get(url, {"page": 1, "itemsPerPage": PAGE_SIZE})
+        try:
+            first = self._get(url, {"page": 1, "itemsPerPage": PAGE_SIZE})
+        except requests.HTTPError as exc:
+            # An organiser who hid the list gets 403 with an explicit body
+            # (« The participant list is not public. »), for everyone — not a
+            # broken page. Anything else is a real failure and must be retried.
+            if self._is_private_list(exc):
+                return [], True
+            raise
         total = first.get("hydra:totalItems") or 0
         items = first.get("hydra:member") or []
         if total and not items:
@@ -240,10 +248,22 @@ class SportsnConnectScraper(BaseScraper):
             last_name = parts[0] if parts[0].isupper() else parts[-1]
             try:
                 body = self._get(url, {"page": 1, "itemsPerPage": PAGE_SIZE, "search": last_name})
+            except requests.HTTPError as exc:
+                if self._is_private_list(exc):
+                    return []
+                continue
             except (requests.RequestException, ValueError):
                 continue
             out.extend(body.get("hydra:member") or [])
         return out
+
+    @staticmethod
+    def _is_private_list(exc: requests.HTTPError) -> bool:
+        """True when the 403 is the organiser hiding the list (« not public »)."""
+        response = exc.response
+        if response is None or response.status_code != 403:
+            return False
+        return "not public" in (response.text or "")
 
     @staticmethod
     def _get(url: str, params: dict) -> dict:

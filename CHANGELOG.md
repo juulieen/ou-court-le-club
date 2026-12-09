@@ -70,7 +70,9 @@ Historique des évolutions notables. Format inspiré de
   découverte rendait 10 courses et aucun inscrit n'était trouvé, quel que
   soit l'événement. La découverte et la lecture passent maintenant par l'API
   publique (`/editions/search`, puis `public-participants-list` paginé), qui
-  rend aussi le club — l'appariement par club et par nom refonctionne.
+  rend aussi le club — l'appariement par club et par nom refonctionne. Une
+  liste masquée par l'organisateur répond 403 « not public » : liste vide,
+  pas panne (19 épreuves sur 96, qui ne pinguent plus à tort).
 - **OnSinscrit : les sous-domaines versionnés ne vident plus la liste des
   inscrits** (2026-12-09). L'affiche du portail porte une version de copie
   (`corrida-des-tanneurs-2026-v1620377354.jpg`) et la découverte en faisait un
