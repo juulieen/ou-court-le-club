@@ -17,7 +17,7 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from concurrent.futures import TimeoutError as FuturesTimeoutError
 from dataclasses import asdict
-from datetime import datetime, timezone, timedelta
+from datetime import date, datetime, timezone, timedelta
 from pathlib import Path
 
 import requests
@@ -189,6 +189,72 @@ CACHE_TTL_WITH_MEMBERS = 6  # 6h for courses with members (check for new registr
 
 def load_config() -> dict:
     return yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
+
+
+def _helloasso_known_members(
+    known_members: list[str],
+) -> tuple[list[str], int, int | None, str | None]:
+    """Add this season's HelloAsso members to ``known_members``.
+
+    The club's HelloAsso organisation is the authoritative roster of the
+    season (form « adhésion annuelle + licence »). config.yml keeps the rest:
+    people who pay off HelloAsso (cash, cheque — the board's table), former
+    members kept for past races. Additions only, never a removal: a late
+    renewal must not make a member vanish from upcoming races. Names already
+    listed in another spelling are not duplicated.
+
+    Credentials are the ones of the birthday sync (``deploy/notify``):
+    HELLOASSO_CLIENT_ID / HELLOASSO_CLIENT_SECRET / HELLOASSO_ORG. Without
+    them, or when the API cannot be read, the config list is used as is — the
+    scraper never fails for the roster. Returns (names, added, read, error):
+    ``read`` is the roster size, ``None`` when HelloAsso is not configured.
+
+    No name is printed: the repo and its CI logs are public.
+    """
+    try:
+        from .anniversaires import (
+            HELLOASSO_CLIENT_ID,
+            HELLOASSO_CLIENT_SECRET,
+            HELLOASSO_ORG,
+            _helloasso_token,
+            fetch_membership_items,
+            name_key,
+            season_cutoff,
+        )
+
+        if not (HELLOASSO_CLIENT_ID and HELLOASSO_CLIENT_SECRET and HELLOASSO_ORG):
+            return known_members, 0, None, None
+        items = fetch_membership_items(_helloasso_token(), season_cutoff(date.today()))
+    except Exception as e:  # the roster must never break the run
+        return known_members, 0, None, str(e)[:120]
+
+    # Prénom et nom sont deux champs distincts chez HelloAsso : les prendre
+    # séparément garde les noms composés (« Le Roux », « de la Fontaine »).
+    roster: list[str] = []
+    seen: set[str] = set()
+    for item in items:
+        user = item.get("user") or {}
+        first = " ".join(str(user.get("firstName") or "").split())
+        last = " ".join(str(user.get("lastName") or "").split())
+        if not (first and last):
+            continue
+        name = f"{last.upper()} {first}"
+        key = name_key(name)
+        if key not in seen:
+            seen.add(key)
+            roster.append(name)
+
+    merged = list(known_members)
+    known_keys = {name_key(known) for known in merged}
+    added = 0
+    for name in roster:
+        key = name_key(name)
+        if key in known_keys or matches_known_member(name, merged):
+            continue
+        merged.append(name)
+        known_keys.add(key)
+        added += 1
+    return merged, added, len(roster), None
 
 
 def _detect_race_type(name: str, bibs: list[str]) -> str:
@@ -1078,7 +1144,7 @@ def run():
     config = load_config()
     club = config.get("club", {})
     patterns = club.get("patterns", [])
-    known_members = club.get("known_members", [])
+    known_members = club.get("known_members") or []
     races_config = list(config.get("races") or [])
     scrape_cache = load_scrape_cache()
 
@@ -1087,6 +1153,22 @@ def run():
     print(f"  {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     print(f"  {len(patterns)} club patterns, {len(known_members)} known members")
     print(f"{'='*60}")
+
+    known_members, helloasso_added, helloasso_read, helloasso_error = (
+        _helloasso_known_members(known_members)
+    )
+    if helloasso_read is not None:
+        line = f"  HelloAsso : {helloasso_read} adhérent(s) de la saison"
+        if helloasso_added:
+            line += f", +{helloasso_added} ajouté(s)"
+        print(line)
+    if helloasso_error:
+        _warn(
+            "Adhérents HelloAsso",
+            "adhérents de la saison non lus — liste de config.yml seule",
+            [helloasso_error],
+            run_warnings,
+        )
 
     # --- Auto-discovery (all platforms, national) ---
     discoveries = [

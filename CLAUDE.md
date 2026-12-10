@@ -29,7 +29,9 @@ scrapers/
   listino.py             -- Listino platform scraper
   runchrono.py           -- RunChrono discovery-only module (produces onsinscrit entries)
   ipitos.py              -- IPITOS platform scraper (live.ipitos.com, .clax XML)
-  helloasso.py           -- HelloAsso discovery-only (participants are private)
+  helloasso.py           -- HelloAsso discovery-only (participants are private;
+                           the members' roster itself comes from the association's
+                           API, see Dual Matching)
   notify.py              -- monthly WhatsApp recap via Beeper Desktop API (Docker cron on the
                            home server, deploy/notify/)
   anniversaires.py       -- members' birthdays → message in the board's WhatsApp group;
@@ -94,6 +96,8 @@ Club member detection uses two complementary strategies:
 
 2. **Name matching** -- A list of known member names from `config.yml` (`club.known_members`, currently 35 members) is checked against participant names. The function `matches_known_member()` in `base.py` does order-independent, accent-insensitive matching (e.g., "Jean Dupont" matches "DUPONT Jean"). This catches members who left the club field empty or filled it incorrectly.
 
+Before scraping, `_helloasso_known_members()` (`main.py`) adds the season's HelloAsso memberships to that list: the club's organisation is the authoritative roster, refreshed every run through the API used by the birthday sync (`HELLOASSO_CLIENT_ID` / `_CLIENT_SECRET` as repository secrets, `_ORG` as a repository variable, wired into the « Run scrapers » step; token in `/tmp`). The season starts on 1 July (until 1 November, the previous one still counts for late renewals), so a membership paid earlier is not read — that is what the config base is for. Additions only — someone missing from HelloAsso (cash payment, late renewal) stays listed — and names already listed under another spelling (hyphens included) are not duplicated. A new member is therefore matched from the next run on, without touching `config.yml` or the `CONFIG_YML` secret. Nothing is logged name-wise (repo and CI logs are public); without the keys, or when the API fails, the config list is used alone and the run is warned.
+
 Both strategies run on every platform. The `BaseScraper.find_club_members()` method handles club matching. Some platforms (Klikego, Protiming) use name matching as a fallback after club search yields 0 results; others check both simultaneously.
 
 Members who neither fill the club field correctly NOR appear in the `known_members` list are invisible to the system.
@@ -114,6 +118,10 @@ club:
     - "NOM Prenom"
     - "DUPONT Jean"
     # ... (format: "LASTNAME Firstname")
+    # Les adhésions de la saison lues sur l'API HelloAsso de l'association
+    # s'ajoutent automatiquement à chaque run : inutile d'y recopier un
+    # nouvel adhérent. Rien n'est jamais retiré (paiement hors HelloAsso,
+    # renouvellement tardif) : gardez la base à la main.
 
   display_optin: []    # Members who consented to first name display (GDPR)
     # - "NOM Prenom"

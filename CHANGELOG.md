@@ -6,6 +6,15 @@ Historique des évolutions notables. Format inspiré de
 ## [Non publié]
 
 ### Ajouté
+- **Adhérents : la liste des membres connus se synchronise avec HelloAsso**
+  (2026-12-10). Chaque run ajoute aux `known_members` de la config les
+  adhésions de la saison lues sur l'API de l'association (mêmes clés que la
+  synchro des anniversaires). Un nouvel adhérent est donc reconnu dans les
+  listes d'inscrits dès le lendemain, sans retoucher `config.yml` ni le secret
+  `CONFIG_YML`. Ajouts seulement : un renouvellement tardif, ou un adhérent qui
+  paie hors HelloAsso, ne disparaît pas de la liste ; la config garde son rôle
+  de base. Aucun nom n'est journalisé (dépôt et logs publics) ; sans clé
+  configurée, le run utilise la config seule, comme avant.
 - **Anniversaires des adhérents** (2026-12-09). À la demande du bureau, le
   notifieur poste le matin d'un anniversaire un message dans le groupe
   WhatsApp du bureau (« Ce dimanche 20 décembre, c'est l'anniversaire de… »),

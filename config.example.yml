@@ -12,6 +12,9 @@ club:
 
   # Noms des membres connus (format: "NOM Prenom")
   # Utilise comme fallback quand le champ club n'est pas rempli
+  # Les adhesions de la saison lues sur l'API HelloAsso s'ajoutent
+  # automatiquement a chaque run ; ici, la base (anciens, paiements hors
+  # HelloAsso). Rien n'est retire automatiquement.
   known_members:
     - "NOM Prenom"
     - "DUPONT Jean"

@@ -506,10 +506,11 @@ def cmd_sync(argv: list[str]) -> int:
     if arrived and before:
         _note_to_self(
             "🆕 Nouvel adhérent sur HelloAsso : " + ", ".join(arrived)
-            + ". Son anniversaire est pris en compte ; pense à l'ajouter aux "
-            "known_members du scraper (config.yml, puis secret CONFIG_YML).",
-            f"{len(arrived)} nouvel(s) adhérent(s) sur HelloAsso, à ajouter aux "
-            "known_members du scraper. Noms : docker logs runevent86-notify",
+            + ". Son anniversaire est pris en compte ; le scraper le "
+            "reconnaîtra dès son prochain run (les adhésions HelloAsso de la "
+            "saison sont fusionnées dans les membres connus).",
+            f"{len(arrived)} nouvel(s) adhérent(s) sur HelloAsso, déjà pris en "
+            "compte par le scraper. Noms : docker logs runevent86-notify",
         )
     return 0
 

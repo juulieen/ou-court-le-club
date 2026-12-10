@@ -29,7 +29,7 @@ The combination of club matching and name matching. Every scraper uses both stra
 
 ## Known Members
 
-The list of 22 club member names stored in `config.yml` under `club.known_members`. Used for name-based matching. Format: `"LASTNAME Firstname"`. Must be kept up to date manually as members join or leave the club.
+The list of club member names (35 at the end of 2026) stored in `config.yml` under `club.known_members`. Used for name-based matching. Format: `"LASTNAME Firstname"`. Before scraping, `main.py` adds the season's HelloAsso memberships to it (additions only), so a new member is picked up without editing `config.yml` or the `CONFIG_YML` secret; the config keeps the base (people who pay off HelloAsso, former members kept for past races).
 
 ## Slug (Njuko)
 

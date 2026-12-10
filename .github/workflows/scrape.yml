@@ -113,6 +113,13 @@ jobs:
           # most 20 searches a run, each event once (scrapers/locate.py)
           EXA_API_KEY: ${{ secrets.EXA_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          # Adhérents de la saison (roster HelloAsso, mêmes identifiants que la
+          # synchro des anniversaires du notifieur). Jeton en /tmp : pas de
+          # jeton de rafraîchissement dans les caches/artefacts du dépôt.
+          HELLOASSO_CLIENT_ID: ${{ secrets.RUNEVENT86_HELLOASSO_CLIENT_ID }}
+          HELLOASSO_CLIENT_SECRET: ${{ secrets.RUNEVENT86_HELLOASSO_CLIENT_SECRET }}
+          HELLOASSO_ORG: ${{ vars.RUNEVENT86_HELLOASSO_ORG }}
+          HELLOASSO_TOKEN_PATH: /tmp/helloasso_token.json
         run: python -m scrapers.main
 
       - name: Fetch races.json from live site (skip_scrape mode)

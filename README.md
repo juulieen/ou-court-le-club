@@ -112,7 +112,10 @@ python -m scrapers.main
 Copier `config.example.yml` en `config.yml` et remplir :
 
 - `club.patterns` — expressions regulieres pour matcher le nom du club
-- `club.known_members` — liste des membres connus (format "NOM Prenom")
+- `club.known_members` — liste des membres connus (format "NOM Prenom"). Les
+  adhesions de la saison lues sur l'API HelloAsso de l'association s'y ajoutent
+  automatiquement a chaque run (ajouts seulement, rien n'est retire) : en
+  pratique, il suffit d'adherer au club pour etre reconnu.
 - `club.display_optin` — membres ayant consenti a l'affichage de leur prenom (RGPD)
 - `races` — courses manuelles (optionnel, pour les plateformes non supportees)
 
@@ -151,7 +154,9 @@ Les listes d'inscrits des annees precedentes restent accessibles sur certaines p
 
 Deux options :
 1. Remplir correctement le champ "club" a l'inscription (ex: "Run Event 86")
-2. Demander a l'administrateur d'ajouter ton nom dans `known_members` de `config.yml`
+2. Adherer au club sur HelloAsso (formulaire d'adhesion annuelle) : ton nom
+   rejoint automatiquement la liste des membres connus a chaque run. Sinon,
+   demander a l'administrateur de t'y ajouter dans `config.yml`.
 
 **Comment afficher mon prenom sur la carte ?**
 

@@ -2,8 +2,10 @@
 
 HelloAsso does NOT expose participant lists publicly. This module only
 discovers running events via the public directory search, so we know
-which races exist on HelloAsso. Members can then be added manually
-in config.yml if they know they registered on HelloAsso.
+which races exist on HelloAsso. Participants stay out of reach, but the
+club's own members are a different story: their annual memberships are
+read from the association's API and merged into ``known_members`` at
+every run (``_helloasso_known_members()`` in ``main.py``).
 
 Directory search: POST /v5/directory/forms (requires OAuth2, but the
 website search at helloasso.com works without auth via Nuxt SSR).

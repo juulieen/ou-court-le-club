@@ -106,7 +106,8 @@ groupe du club 🎉 », et le bureau souhaite ensuite sur le groupe général.
   novembre, le temps des renouvellements). Date de naissance lue dans le champ
   du formulaire dont le libellé contient « naissance », à défaut celle du
   payeur s'il est l'adhérent. Un nouvel adhérent est signalé en « Note to
-  self » (pour l'ajouter aux `known_members` du scraper). Aucune date trouvée
+  self » ; il est reconnu par le scraper dès le run suivant (les adhésions
+  HelloAsso de la saison s'ajoutent à ses `known_members`). Aucune date trouvée
   → liste gardée, alerte. La clé HelloAsso ne permet ni remboursement ni
   virement (droit `RefundManagement` non accordé par défaut) ; le jeton
   (30 min, rafraîchi pendant 30 jours) est dans `/data/helloasso_token.json`.
