@@ -110,6 +110,9 @@ groupe du club 🎉 », et le bureau souhaite ensuite sur le groupe général.
   → liste gardée, alerte. La clé HelloAsso ne permet ni remboursement ni
   virement (droit `RefundManagement` non accordé par défaut) ; le jeton
   (30 min, rafraîchi pendant 30 jours) est dans `/data/helloasso_token.json`.
+  Le formulaire 2026-27 a un champ « Date de naissance » (JJ/MM/AAAA,
+  remplie sur les 31 adhésions au 10/12/2026). Cloudflare, devant l'API, refuse l'agent `Python-urllib`
+  (403, code 1010) : chaque requête envoie `USER_AGENT`.
 - **Envoi** : un essai par heure de 8h05 à 21h05, le message part au premier
   qui passe, puis la journée est marquée (`birthday_sent` dans `notified.json`).
   Rien de parti à 21h05 → alerte ntfy, sans nom (le topic est public).

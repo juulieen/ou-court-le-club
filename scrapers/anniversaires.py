@@ -69,6 +69,9 @@ HELLOASSO_TOKEN_PATH = Path(
     or notify.ROOT / "data" / "helloasso_token.json"
 )
 BIRTHDATE_FIELD = os.environ.get("HELLOASSO_BIRTHDATE_FIELD", "naissance")
+# Cloudflare, devant l'API HelloAsso, refuse l'agent par défaut de urllib
+# (« Python-urllib/3.x » → 403, error code 1010), jeton compris.
+USER_AGENT = "RunEvent86-anniversaires/1.0"
 
 _MONTHS = notify._MONTHS_FR
 _WEEKDAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
@@ -229,7 +232,10 @@ def _oauth(form: dict) -> str | None:
     st, body = notify._http(
         "POST",
         f"{HELLOASSO_API}/oauth2/token",
-        headers={"Content-Type": "application/x-www-form-urlencoded"},
+        headers={
+            "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": USER_AGENT,
+        },
         data=urllib.parse.urlencode(form).encode(),
     )
     if st != 200:
@@ -282,7 +288,11 @@ def _get(token: str, path: str, params: dict) -> dict:
     st, body = notify._http(
         "GET",
         url,
-        headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+            "User-Agent": USER_AGENT,
+        },
         timeout=30,
     )
     if st != 200:
