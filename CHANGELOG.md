@@ -80,6 +80,17 @@ Historique des évolutions notables. Format inspiré de
   chargement, plus seulement à la première visite (2026-11-05).
 
 ### Corrigé
+- **Dépendances du frontend à jour (alertes Dependabot)** (2026-12-10).
+  `sharp` 0.34.5 → 0.35.6 (3 alertes hautes : librsvg, libheif, libvips — il
+  traite les tuiles OSM téléchargées pendant le build), `astro` 7.4.0 →
+  7.4.14 (XSS par injection d'attribut) et `satori` 0.26 → 0.64.3
+  (échappement SVG des images og, dessinées avec les noms de courses issus
+  du scraping) ; `fflate` passe à 0.7.5 au passage. Build vérifié (123
+  pages, 122 images og, rendu inchangé). Restent 3 alertes modérées
+  `css-what`, transitives par `svgo` (dépendance d'Astro), qui épingle
+  `^7.0.0` alors que le correctif est en 8.1.0 : sans correctif en amont
+  pour l'instant, et sans chemin d'exploitation ici (optimisation de SVG au
+  build, sur nos propres fichiers).
 - **Sports'N Connect : 96 courses découvertes au lieu de 10, inscrits de
   nouveau lisibles** (2026-12-09). Le site ne met plus qu'une dizaine
   d'épreuves dans sa page (les ~195 autres n'existent que dans son API, sans
