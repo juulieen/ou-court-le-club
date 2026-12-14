@@ -80,6 +80,16 @@ Historique des évolutions notables. Format inspiré de
   chargement, plus seulement à la première visite (2026-11-05).
 
 ### Corrigé
+- **Les courses manuelles ne se contaminent plus entre elles** (2026-12-14).
+  Une course manuelle n'a pas d'URL : les trois partageaient donc la même
+  entrée de cache (`""`), et le cache resservait les données d'une seule
+  (membres, ville) pour les autres. Quand l'entrée était fraîche, la ville de
+  la dernière course du `config.yml` écrasait celle des autres : le Marathon
+  de la Côte d'Amour (La Baule) s'est retrouvé à Aulus-les-Bains au run de
+  8 h 30, avec les coordonnées du Trail de la Cascade d'Ars. Les courses
+  manuelles sont maintenant reconstruites depuis la config à chaque run et ne
+  sont plus mises en cache ; l'ancienne entrée vide est supprimée au
+  chargement.
 - **Corrida des Tanneurs : le point est revenu sur la carte** (2026-12-14).
   Le correctif de géocodage saisi sur le nom de commune seul (« Lavausseau »)
   était ignoré dès que la plateforme écrivait le département à côté

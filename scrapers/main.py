@@ -969,12 +969,19 @@ def generate_ics(public_races: list[dict]) -> None:
 # --- Scrape cache ---
 
 def load_scrape_cache() -> dict:
+    cache = {}
     if SCRAPE_CACHE_PATH.exists():
         try:
-            return json.loads(SCRAPE_CACHE_PATH.read_text(encoding="utf-8"))
+            cache = json.loads(SCRAPE_CACHE_PATH.read_text(encoding="utf-8"))
         except Exception:
             pass
-    return {}
+    # Manual races have no URL: they all shared the "" entry, so the cached
+    # data of one (members, town) was served for the others and the discovery
+    # location of the last one overwrote it (14/12: Marathon de la Côte
+    # d'Amour placed in Aulus-les-Bains). They are rebuilt from config on
+    # every run instead; drop the old shared entry.
+    cache.pop("", None)
+    return cache
 
 
 def save_scrape_cache(cache: dict) -> None:
@@ -1244,7 +1251,9 @@ def run():
     cached_results = []
     for rc in races_config:
         url = rc.get("url", "")
-        if should_scrape(url, scrape_cache):
+        # No URL = manual race (built from config, no network): never cached,
+        # otherwise every manual race shares the same "" entry.
+        if not url or should_scrape(url, scrape_cache):
             to_scrape.append(rc)
         else:
             entry = scrape_cache.get(url, {})
@@ -1323,11 +1332,12 @@ def run():
             cache_data = None
             if data and member_count > 0:
                 cache_data = {k: v for k, v in data.items() if k not in ("lat", "lng")}
-            scrape_cache[url] = {
-                "last_scraped": datetime.now(timezone.utc).isoformat(),
-                "member_count": member_count,
-                "data": cache_data,
-            }
+            if url:  # manual races (no URL) are never cached
+                scrape_cache[url] = {
+                    "last_scraped": datetime.now(timezone.utc).isoformat(),
+                    "member_count": member_count,
+                    "data": cache_data,
+                }
 
             if data and member_count > 0:
                 results.append(data)
