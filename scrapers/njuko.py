@@ -337,6 +337,7 @@ BROWSER_UA = (
 # entry covers every edition. The run warns about races with members and no
 # location: add them here.
 _EVENT_LOCATIONS = {
+    "choc des guerriers": "L'Isle-d'Espagnac (16)",
     "grenoble ekiden": "Grenoble (38)",
     "landasienne": "Landas (59)",
     "la bacchanale": "Vaison-la-Romaine (84)",

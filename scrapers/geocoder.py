@@ -315,6 +315,11 @@ def override(text: str) -> tuple[float, float] | None | bool:
 def geocode(location: str) -> tuple[float, float] | None:
     """(lat, lng) of the commune named by a location string, or None."""
     fixed = override(location)
+    if fixed is False:
+        # A department suffix (« Lavausseau (86) », « Lavausseau, Vienne »)
+        # must not hide a correction entered on the bare town name: the
+        # platform's spelling of the location varies from run to run.
+        fixed = override(town_part(location))
     if fixed is not False:
         return fixed
     key = _CACHE_PREFIX + location.strip().lower()

@@ -80,6 +80,16 @@ Historique des évolutions notables. Format inspiré de
   chargement, plus seulement à la première visite (2026-11-05).
 
 ### Corrigé
+- **Corrida des Tanneurs : le point est revenu sur la carte** (2026-12-14).
+  Le correctif de géocodage saisi sur le nom de commune seul (« Lavausseau »)
+  était ignoré dès que la plateforme écrivait le département à côté
+  (« Lavausseau (86) », « Lavausseau, Vienne ») : la course à venir (3 membres)
+  avait perdu ses coordonnées au run du matin. Le géocodage essaie désormais
+  aussi la commune sans son département avant de conclure qu'il ne sait pas.
+- **Choc des Guerriers : la fiche affiche de nouveau sa ville**
+  (2026-12-14). Cette course Njuko archivée n'a pas d'adresse dans l'API et
+  restait sans lieu (point correct, mais carte sans ville) : la table des
+  lieux Njuko la place à L'Isle-d'Espagnac (16).
 - **Dépendances du frontend à jour (alertes Dependabot)** (2026-12-10).
   `sharp` 0.34.5 → 0.35.6 (3 alertes hautes : librsvg, libheif, libvips — il
   traite les tuiles OSM téléchargées pendant le build), `astro` 7.4.0 →
